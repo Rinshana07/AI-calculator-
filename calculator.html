@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>AI Smart Calculator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.4.1/math.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.29.1/plotly.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#050b14;
+  --surface:#0d1829;
+  --surface2:#111f35;
+  --surface3:#162440;
+  --border:#1e3a5f;
+  --border2:#243d62;
+  --accent:#00d4ff;
+  --accent2:#7c3aed;
+  --accent3:#06d6a0;
+  --text:#e2f0ff;
+  --muted:#6b8cad;
+  --danger:#ff4d6d;
+  --warn:#ffd166;
+  --glow:0 0 20px rgba(0,212,255,0.3);
+  --glow2:0 0 30px rgba(124,58,237,0.4);
+}
+html,body,#root{height:100%;overflow:hidden}
+body{font-family:'Syne',sans-serif;background:var(--bg);color:var(--text);overflow:hidden}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:var(--surface)}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+
+/* Layout */
+.app-shell{display:grid;grid-template-columns:1fr 340px;grid-template-rows:56px 1fr;height:100vh;gap:0}
+.topbar{grid-column:1/-1;display:flex;align-items:center;padding:0 20px;background:var(--surface);border-bottom:1px solid var(--border);gap:16px;z-index:10}
+.main-area{display:flex;flex-direction:column;overflow:hidden;padding:16px;gap:14px}
+.sidebar{background:var(--surface);border-left:1px solid var(--border);overflow-y:auto;display:flex;flex-direction:column}
+
+/* Topbar */
+.logo{font-size:1.1rem;font-weight:800;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:-0.5px}
+.logo span{font-family:'Space Mono',monospace;font-size:.65rem;font-weight:400;color:var(--muted);-webkit-text-fill-color:var(--muted);display:block;letter-spacing:2px;text-transform:uppercase;margin-top:-2px}
+.tabs{display:flex;gap:4px;margin-left:auto}
+.tab-btn{padding:6px 14px;border-radius:6px;border:1px solid transparent;background:transparent;color:var(--muted);font-family:'Syne',sans-serif;font-size:.8rem;font-weight:600;cursor:pointer;transition:all .2s;letter-spacing:.5px}
+.tab-btn.active{background:rgba(0,212,255,.1);border-color:var(--accent);color:var(--accent)}
+.tab-btn:hover:not(.active){background:var(--surface2);color:var(--text)}
+
+/* Input bar */
+.input-section{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;flex-shrink:0}
+.display-box{background:var(--bg);border:1px solid var(--border2);border-radius:8px;padding:12px 16px;min-height:56px;font-family:'Space Mono',monospace;font-size:1.5rem;color:var(--text);text-align:right;word-break:break-all;position:relative;cursor:text}
+.display-box .expr{font-size:.75rem;color:var(--muted);text-align:right;margin-bottom:4px;font-family:'Space Mono',monospace;min-height:18px}
+.display-box .result-display{font-size:1.6rem;color:var(--accent);min-height:36px}
+.display-box .result-display.error{color:var(--danger);font-size:1rem}
+.input-row{display:flex;gap:8px}
+.expr-input{flex:1;background:var(--bg);border:1px solid var(--border2);border-radius:8px;padding:10px 14px;font-family:'Space Mono',monospace;font-size:1rem;color:var(--text);outline:none;transition:border-color .2s}
+.expr-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(0,212,255,.1)}
+.expr-input::placeholder{color:var(--muted)}
+.btn-icon{width:40px;height:40px;border-radius:8px;border:1px solid var(--border2);background:var(--surface3);color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;flex-shrink:0}
+.btn-icon:hover{border-color:var(--accent);color:var(--accent);box-shadow:var(--glow)}
+.btn-icon.recording{border-color:var(--danger);color:var(--danger);animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,77,109,.4)}50%{box-shadow:0 0 0 8px rgba(255,77,109,0)}}
+
+/* Calc grid */
+.calc-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;flex-shrink:0}
+.calc-btn{height:48px;border-radius:10px;border:1px solid var(--border2);background:var(--surface3);color:var(--text);font-family:'Syne',sans-serif;font-size:.9rem;font-weight:600;cursor:pointer;transition:all .15s;position:relative;overflow:hidden}
+.calc-btn::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at center,rgba(255,255,255,.08),transparent);opacity:0;transition:opacity .15s}
+.calc-btn:hover::before{opacity:1}
+.calc-btn:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(0,0,0,.4)}
+.calc-btn:active{transform:translateY(0) scale(.97)}
+.calc-btn.op{background:rgba(124,58,237,.15);border-color:rgba(124,58,237,.4);color:#a78bfa}
+.calc-btn.eq{background:linear-gradient(135deg,var(--accent2),#4f46e5);border-color:var(--accent2);color:#fff;font-size:1.1rem;box-shadow:var(--glow2)}
+.calc-btn.eq:hover{box-shadow:0 4px 20px rgba(124,58,237,.6)}
+.calc-btn.fn{background:rgba(0,212,255,.08);border-color:rgba(0,212,255,.3);color:var(--accent);font-size:.75rem}
+.calc-btn.clear{background:rgba(255,77,109,.1);border-color:rgba(255,77,109,.3);color:var(--danger)}
+.calc-btn.span2{grid-column:span 2}
+.calc-btn.span3{grid-column:span 3}
+
+/* NLP section */
+.nlp-section{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:14px;flex-shrink:0}
+.nlp-label{font-size:.7rem;font-weight:700;color:var(--accent2);text-transform:uppercase;letter-spacing:2px;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.ai-dot{width:6px;height:6px;border-radius:50%;background:var(--accent2);animation:blink 2s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.nlp-input-row{display:flex;gap:8px}
+.nlp-input{flex:1;background:var(--bg);border:1px solid var(--border2);border-radius:8px;padding:9px 14px;font-family:'Syne',sans-serif;font-size:.88rem;color:var(--text);outline:none;transition:border-color .2s}
+.nlp-input:focus{border-color:var(--accent2);box-shadow:0 0 0 3px rgba(124,58,237,.1)}
+.nlp-input::placeholder{color:var(--muted)}
+.nlp-result{margin-top:8px;padding:8px 12px;background:rgba(6,214,160,.05);border:1px solid rgba(6,214,160,.2);border-radius:8px;font-size:.85rem;display:none}
+.nlp-result.show{display:block}
+.nlp-result .parsed{color:var(--muted);font-size:.72rem;font-family:'Space Mono',monospace;margin-bottom:4px}
+.nlp-result .answer{color:var(--accent3);font-family:'Space Mono',monospace;font-size:1rem;font-weight:700}
+.conf-bar{height:3px;background:var(--border);border-radius:2px;margin-top:6px;overflow:hidden}
+.conf-fill{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--accent2),var(--accent3));transition:width .4s}
+
+/* Graph section */
+.graph-section{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:14px;flex:1;min-height:0;display:flex;flex-direction:column}
+.graph-controls{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:center}
+.graph-input{flex:1;min-width:140px;background:var(--bg);border:1px solid var(--border2);border-radius:8px;padding:8px 12px;font-family:'Space Mono',monospace;font-size:.85rem;color:var(--text);outline:none;transition:border-color .2s}
+.graph-input:focus{border-color:var(--accent3);box-shadow:0 0 0 3px rgba(6,214,160,.1)}
+.range-input{width:70px;background:var(--bg);border:1px solid var(--border2);border-radius:6px;padding:6px 8px;font-size:.8rem;color:var(--text);outline:none;font-family:'Space Mono',monospace}
+.range-label{font-size:.7rem;color:var(--muted);white-space:nowrap}
+.graph-plot-area{flex:1;border-radius:8px;overflow:hidden;background:var(--bg);min-height:200px;position:relative}
+.plot-placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--muted);gap:8px;font-size:.85rem}
+.plot-placeholder svg{opacity:.3}
+
+/* Steps panel */
+.steps-card{background:rgba(0,212,255,.03);border:1px solid rgba(0,212,255,.1);border-radius:8px;padding:12px;flex-shrink:0}
+.steps-title{font-size:.7rem;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:2px;margin-bottom:8px}
+.step-item{display:flex;gap:8px;align-items:flex-start;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:.78rem}
+.step-item:last-child{border-bottom:none}
+.step-num{width:18px;height:18px;border-radius:50%;background:var(--accent2);color:#fff;font-size:.65rem;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
+.step-text{color:var(--muted);font-family:'Space Mono',monospace;line-height:1.5}
+
+/* Sidebar history */
+.sidebar-header{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.sidebar-title{font-size:.75rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:2px}
+.clear-btn{background:none;border:1px solid rgba(255,77,109,.3);border-radius:6px;color:var(--danger);font-size:.7rem;padding:4px 10px;cursor:pointer;font-family:'Syne',sans-serif;transition:all .2s}
+.clear-btn:hover{background:rgba(255,77,109,.1)}
+.history-list{flex:1;overflow-y:auto;padding:8px}
+.history-item{padding:10px 12px;border-radius:8px;border:1px solid transparent;margin-bottom:6px;cursor:pointer;transition:all .2s;background:var(--surface2)}
+.history-item:hover{border-color:var(--border2);background:var(--surface3)}
+.h-expr{font-family:'Space Mono',monospace;font-size:.78rem;color:var(--muted);margin-bottom:3px;word-break:break-all}
+.h-result{font-family:'Space Mono',monospace;font-size:.95rem;color:var(--accent);font-weight:700}
+.h-meta{display:flex;gap:8px;margin-top:4px;align-items:center}
+.h-type{font-size:.65rem;padding:2px 7px;border-radius:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.h-type.standard{background:rgba(0,212,255,.1);color:var(--accent)}
+.h-type.nlp{background:rgba(124,58,237,.1);color:#a78bfa}
+.h-type.voice{background:rgba(255,209,102,.1);color:var(--warn)}
+.h-type.solve{background:rgba(6,214,160,.1);color:var(--accent3)}
+.h-time{font-size:.65rem;color:var(--muted)}
+.empty-history{text-align:center;padding:40px 20px;color:var(--muted)}
+.empty-history svg{margin-bottom:12px;opacity:.3}
+.empty-history p{font-size:.85rem}
+
+/* Buttons */
+.btn-primary{padding:9px 20px;border-radius:8px;border:none;background:linear-gradient(135deg,var(--accent2),#4f46e5);color:#fff;font-family:'Syne',sans-serif;font-size:.85rem;font-weight:700;cursor:pointer;transition:all .2s;letter-spacing:.5px}
+.btn-primary:hover{opacity:.9;transform:translateY(-1px);box-shadow:var(--glow2)}
+.btn-secondary{padding:9px 16px;border-radius:8px;border:1px solid var(--border2);background:var(--surface3);color:var(--text);font-family:'Syne',sans-serif;font-size:.85rem;font-weight:600;cursor:pointer;transition:all .2s}
+.btn-secondary:hover{border-color:var(--accent);color:var(--accent)}
+
+/* Chips */
+.chip-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.chip{padding:4px 10px;border-radius:20px;border:1px solid var(--border2);background:var(--surface3);color:var(--muted);font-size:.72rem;cursor:pointer;font-family:'Space Mono',monospace;transition:all .2s}
+.chip:hover{border-color:var(--accent2);color:var(--accent2)}
+
+/* Voice status */
+.voice-status{background:rgba(255,77,109,.05);border:1px solid rgba(255,77,109,.2);border-radius:8px;padding:10px 14px;font-size:.82rem;color:var(--muted);display:flex;align-items:center;gap:8px;margin-top:8px}
+.voice-wave{display:flex;gap:2px;align-items:center}
+.wave-bar{width:3px;background:var(--danger);border-radius:2px;animation:wave var(--d,.5s) ease-in-out infinite alternate}
+@keyframes wave{from{height:4px}to{height:16px}}
+
+/* Scientific mode extras */
+.sci-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px}
+
+/* Loading */
+.spinner{width:16px;height:16px;border:2px solid var(--border2);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Responsive */
+@media(max-width:900px){.app-shell{grid-template-columns:1fr;grid-template-rows:56px 1fr 0}.sidebar{display:none}}
+
+/* Animations */
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.fade-in{animation:fadeIn .25s ease forwards}
+
+/* Toast-like result flash */
+@keyframes resultFlash{0%{color:var(--text)}50%{color:#fff;text-shadow:0 0 20px var(--accent)}100%{color:var(--accent)}}
+.flash{animation:resultFlash .4s ease forwards}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+/* ── Math evaluator (client-side mathjs) ─────────────────── */
+function evalMath(expr) {
+  try {
+    const clean = expr
+      .replace(/\^/g, '**')
+      .replace(/log\(/g, 'log10(')
+      .replace(/ln\(/g, 'log(');
+    const result = math.evaluate(clean);
+    if (typeof result === 'number') {
+      if (!isFinite(result)) return { ok: false, err: 'Result is undefined (∞ or NaN)' };
+      const str = Number.isInteger(result) ? String(result) : parseFloat(result.toPrecision(12)).toString();
+      return { ok: true, val: str };
+    }
+    return { ok: true, val: String(result) };
+  } catch(e) {
+    return { ok: false, err: 'Invalid expression' };
+  }
+}
+
+/* ── NLP parser (client-side) ────────────────────────────── */
+const WORD_NUM = {zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,
+  ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,
+  eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,
+  eighty:80,ninety:90,hundred:100,thousand:1000,million:1000000};
+
+function wordsToNums(text) {
+  return text.split(' ').map(w => {
+    const lw = w.toLowerCase().replace(/[,?!]/g,'');
+    return WORD_NUM[lw] !== undefined ? WORD_NUM[lw] : w;
+  }).join(' ');
+}
+
+function parseNL(query) {
+  let t = query.toLowerCase().trim();
+  t = t.replace(/what\s+is\s+|calculate\s+|compute\s+|find\s+|evaluate\s+/gi,'');
+  t = t.replace(/[?!.]/g,'');
+  t = wordsToNums(t);
+  t = t.replace(/\bsquare\s+root\s+of\b/gi,'sqrt(').replace(/\bsqrt\s+of\b/gi,'sqrt(');
+  t = t.replace(/\bsine?\s+of\b/gi,'sin(').replace(/\bcosine?\s+of\b/gi,'cos(').replace(/\btangent?\s+of\b/gi,'tan(');
+  t = t.replace(/\bplus\b|\badded?\s+to\b/gi,' + ');
+  t = t.replace(/\bminus\b|\bsubtracted?\s+from\b/gi,' - ');
+  t = t.replace(/\btimes\b|\bmultiplied?\s+by\b/gi,' * ');
+  t = t.replace(/\bdivided?\s+by\b|\bover\b/gi,' / ');
+  t = t.replace(/\bto\s+the\s+power\s+of\b|\braised?\s+to\b/gi,' ** ');
+  t = t.replace(/\bsquared\b/gi,' ** 2').replace(/\bcubed\b/gi,' ** 3');
+  t = t.replace(/\band\b/gi,' + ');
+  // Auto-close open parens
+  const opens = (t.match(/\(/g)||[]).length;
+  const closes = (t.match(/\)/g)||[]).length;
+  t += ')'.repeat(Math.max(0, opens - closes));
+  t = t.trim().replace(/\s+/g,' ');
+  return t;
+}
+
+/* ── Graph plotter ───────────────────────────────────────── */
+function plotGraph(containerId, exprStr, xMin, xMax) {
+  try {
+    const N = 600;
+    const xs = [], ys = [];
+    const step = (xMax - xMin) / N;
+    for (let i = 0; i <= N; i++) {
+      const x = xMin + i * step;
+      try {
+        const scope = { x, pi: Math.PI, e: Math.E };
+        let clean = exprStr.replace(/\^/g,'**').replace(/log\(/g,'log10(').replace(/ln\(/g,'log(');
+        const y = math.evaluate(clean, scope);
+        if (isFinite(y) && Math.abs(y) < 1e8) { xs.push(x); ys.push(y); }
+        else { xs.push(x); ys.push(null); }
+      } catch { xs.push(x); ys.push(null); }
+    }
+
+    const is3d = /\by\b/.test(exprStr.toLowerCase());
+    if (is3d) {
+      const pts = 50;
+      const xv = [], yv = [], zv = [];
+      for (let i = 0; i <= pts; i++) xv.push(xMin + i*(xMax-xMin)/pts);
+      for (let j = 0; j <= pts; j++) yv.push(xMin + j*(xMax-xMin)/pts);
+      const Z = yv.map(yy => xv.map(xx => {
+        try {
+          const scope = {x:xx, y:yy, pi:Math.PI, e:Math.E};
+          let clean = exprStr.replace(/\^/g,'**');
+          const z = math.evaluate(clean, scope);
+          return isFinite(z) && Math.abs(z)<1e6 ? z : null;
+        } catch { return null; }
+      }));
+      Plotly.newPlot(containerId, [{type:'surface',x:xv,y:yv,z:Z,colorscale:'Viridis',showscale:false}], {
+        paper_bgcolor:'#050b14', plot_bgcolor:'#0d1829',
+        scene:{xaxis:{gridcolor:'#1e3a5f',color:'#6b8cad'},yaxis:{gridcolor:'#1e3a5f',color:'#6b8cad'},zaxis:{gridcolor:'#1e3a5f',color:'#6b8cad'},bgcolor:'#0d1829'},
+        font:{color:'#e2f0ff'}, margin:{l:0,r:0,t:30,b:0},
+        title:{text:`f(x,y) = ${exprStr}`,font:{color:'#e2f0ff',size:12}}
+      }, {responsive:true,displayModeBar:false});
+    } else {
+      Plotly.newPlot(containerId, [{
+        type:'scatter', mode:'lines', x:xs, y:ys,
+        name:`f(x) = ${exprStr}`,
+        line:{color:'#00d4ff',width:2.5},
+        connectgaps:false
+      }], {
+        paper_bgcolor:'#050b14', plot_bgcolor:'#0d1829',
+        xaxis:{title:'x',gridcolor:'#1e3a5f',color:'#6b8cad',zerolinecolor:'#243d62'},
+        yaxis:{title:'f(x)',gridcolor:'#1e3a5f',color:'#6b8cad',zerolinecolor:'#243d62'},
+        font:{color:'#e2f0ff'}, margin:{l:50,r:20,t:40,b:50},
+        title:{text:`f(x) = ${exprStr}`,font:{color:'#e2f0ff',size:12}},
+        hovermode:'x unified',
+      }, {responsive:true,displayModeBar:false});
+    }
+    return true;
+  } catch(e) { return false; }
+}
+
+/* ── History store (in-memory + localStorage) ─────────────── */
+function loadHistory() {
+  try { return JSON.parse(localStorage.getItem('calc_history')||'[]'); } catch { return []; }
+}
+function saveHistory(h) {
+  try { localStorage.setItem('calc_history', JSON.stringify(h.slice(0,100))); } catch {}
+}
+
+/* ─────────────────────────────────────────────────────────── */
+/*  MAIN APP COMPONENT                                         */
+/* ─────────────────────────────────────────────────────────── */
+function App() {
+  const [activeTab, setActiveTab] = useState('calculator');
+  const [expression, setExpression] = useState('');
+  const [display, setDisplay]     = useState({ expr:'', result:'', error:false });
+  const [steps, setSteps]         = useState([]);
+  const [nlpQuery, setNlpQuery]   = useState('');
+  const [nlpResult, setNlpResult] = useState(null);
+  const [graphExpr, setGraphExpr] = useState('x**2');
+  const [xMin, setXMin]           = useState('-10');
+  const [xMax, setXMax]           = useState('10');
+  const [graphReady, setGraphReady] = useState(false);
+  const [history, setHistory]     = useState(loadHistory);
+  const [recording, setRecording] = useState(false);
+  const [voiceText, setVoiceText] = useState('');
+  const [sciMode, setSciMode]     = useState(false);
+  const [loading, setLoading]     = useState(false);
+  const plotRef = useRef(null);
+  const inputRef = useRef(null);
+  const recognitionRef = useRef(null);
+
+  /* ── Evaluate ─────────────────────── */
+  function handleEval() {
+    if (!expression.trim()) return;
+    const res = evalMath(expression);
+    if (res.ok) {
+      setDisplay({ expr: expression, result: res.val, error: false });
+      const stepList = [
+        `Input: ${expression}`,
+        `Evaluated: ${expression}`,
+        `Result: ${res.val}`
+      ];
+      setSteps(stepList);
+      addHistory({ expression, result: res.val, type:'standard' });
+    } else {
+      setDisplay({ expr: expression, result: res.err, error: true });
+      setSteps([]);
+    }
+  }
+
+  function addHistory(item) {
+    const entry = { ...item, id: Date.now(), timestamp: new Date().toISOString() };
+    setHistory(prev => {
+      const updated = [entry, ...prev].slice(0,100);
+      saveHistory(updated);
+      return updated;
+    });
+  }
+
+  function handleKeyDown(e) {
+    if (e.key === 'Enter') handleEval();
+    if (e.key === 'Escape') { setExpression(''); setDisplay({expr:'',result:'',error:false}); }
+  }
+
+  /* ── Calculator button press ──────── */
+  function press(val) {
+    if (val === 'C') { setExpression(''); setDisplay({expr:'',result:'',error:false}); setSteps([]); return; }
+    if (val === '⌫') { setExpression(p => p.slice(0,-1)); return; }
+    if (val === '=') { handleEval(); return; }
+    setExpression(p => p + val);
+    inputRef.current?.focus();
+  }
+
+  /* ── NLP ─────────────────────────── */
+  function handleNLP() {
+    if (!nlpQuery.trim()) return;
+    const expr = parseNL(nlpQuery);
+    const res  = evalMath(expr);
+    const result = { parsed: expr, answer: res.ok ? res.val : null, error: res.ok ? null : res.err, conf: res.ok ? 0.88 : 0.3 };
+    setNlpResult(result);
+    if (res.ok) addHistory({ expression: expr, result: res.val, type:'nlp', original: nlpQuery });
+  }
+
+  /* ── Graph ───────────────────────── */
+  function handlePlot() {
+    if (!graphExpr.trim()) return;
+    setGraphReady(true);
+    setTimeout(() => {
+      if (plotRef.current) {
+        const ok = plotGraph('graph-plot', graphExpr, parseFloat(xMin)||(-10), parseFloat(xMax)||10);
+        if (!ok) setGraphReady(false);
+      }
+    }, 50);
+    addHistory({ expression: graphExpr, result:'[graph]', type:'graph' });
+  }
+
+  /* ── Voice ───────────────────────── */
+  function toggleVoice() {
+    if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+      setVoiceText('Speech recognition not supported in this browser.'); return;
+    }
+    if (recording) {
+      recognitionRef.current?.stop(); setRecording(false); return;
+    }
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const rec = new SR();
+    rec.continuous = false; rec.interimResults = false; rec.lang = 'en-US';
+    rec.onresult = e => {
+      const transcript = e.results[0][0].transcript;
+      setVoiceText(`Heard: "${transcript}"`);
+      const expr = parseNL(transcript);
+      const res  = evalMath(expr);
+      if (res.ok) {
+        setExpression(expr);
+        setDisplay({ expr: transcript, result: res.val, error: false });
+        addHistory({ expression: expr, result: res.val, type:'voice', original: transcript });
+        setActiveTab('calculator');
+      } else {
+        setVoiceText(`Heard: "${transcript}" — Could not evaluate.`);
+      }
+    };
+    rec.onerror = e => { setVoiceText(`Error: ${e.error}`); setRecording(false); };
+    rec.onend = () => setRecording(false);
+    recognitionRef.current = rec;
+    rec.start(); setRecording(true); setVoiceText('Listening…');
+  }
+
+  /* ── Button layouts ──────────────── */
+  const calcButtons = [
+    ['C','(',')','^','⌫'],
+    ['7','8','9','/','sqrt('],
+    ['4','5','6','*','pi'],
+    ['1','2','3','-','e'],
+    ['0','.','00','+','='],
+  ];
+
+  const sciButtons = ['sin(','cos(','tan(','log(','ln(','asin(','acos(','atan(','abs(','!','%','floor(','ceil(','round(','exp('];
+
+  const exampleNL = [
+    'What is 25 multiplied by 9?',
+    'Calculate square root of 144',
+    'Add 50 and 35',
+    '45 divided by 9',
+    'What is 2 to the power of 10?',
+    'sine of 30',
+  ];
+
+  const graphExamples = ['x**2','sin(x)','cos(x)','x**3 - 3*x','log(x)','sqrt(x)','x**2 + y**2'];
+
+  const typeColor = { standard:'standard', nlp:'nlp', voice:'voice', solve:'solve', graph:'standard' };
+
+  return (
+    <div className="app-shell">
+      {/* ── TOPBAR ──────────────────────── */}
+      <header className="topbar">
+        <div className="logo">
+          ∑ AI Calculator
+          <span>B.Tech AI & Data Science</span>
+        </div>
+        <div className="tabs">
+          {['calculator','graph','voice'].map(t => (
+            <button key={t} className={`tab-btn ${activeTab===t?'active':''}`}
+              onClick={()=>setActiveTab(t)}>
+              {t==='calculator'?'🧮 Calc':t==='graph'?'📈 Graph':'🎤 Voice'}
+            </button>
+          ))}
+          <button className={`tab-btn ${sciMode?'active':''}`} onClick={()=>setSciMode(p=>!p)}>⚗️ Sci</button>
+        </div>
+      </header>
+
+      {/* ── MAIN AREA ────────────────────── */}
+      <main className="main-area">
+        {/* ─ CALCULATOR TAB ─ */}
+        {activeTab==='calculator' && <>
+          <div className="input-section fade-in">
+            <div className="display-box">
+              <div className="expr">{display.expr||'Enter an expression…'}</div>
+              <div className={`result-display ${display.error?'error':''} ${display.result?'flash':''}`}>
+                {display.result||(expression?'':'0')}
+              </div>
+            </div>
+            <div className="input-row">
+              <input ref={inputRef} className="expr-input" value={expression}
+                onChange={e=>setExpression(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder="Type expression or use buttons…"/>
+              <button className="btn-icon" title="Voice input" onClick={()=>{setActiveTab('voice');toggleVoice();}}>
+                <svg width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                  <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>
+                </svg>
+              </button>
+              <button className="btn-icon" title="Clear" onClick={()=>press('C')}>
+                <svg width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                  <polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div className="calc-grid fade-in">
+            {calcButtons.map((row,ri) => row.map((btn,ci) => {
+              const isOp  = ['+','-','*','/'].includes(btn);
+              const isEq  = btn==='=';
+              const isFn  = ['sqrt(','pi','e','^'].includes(btn);
+              const isCl  = btn==='C';
+              return (
+                <button key={`${ri}-${ci}`}
+                  className={`calc-btn ${isOp?'op':''} ${isEq?'eq':''} ${isFn?'fn':''} ${isCl?'clear':''}`}
+                  onClick={()=>press(btn)}>
+                  {btn}
+                </button>
+              );
+            }))}
+          </div>
+
+          {sciMode && (
+            <div className="sci-grid fade-in">
+              {sciButtons.map(b=>(
+                <button key={b} className="calc-btn fn" onClick={()=>press(b)}>{b.replace('(','')}</button>
+              ))}
+            </div>
+          )}
+
+          {steps.length>0 && (
+            <div className="steps-card fade-in">
+              <div className="steps-title">⟵ Step-by-step</div>
+              {steps.map((s,i) => (
+                <div key={i} className="step-item">
+                  <span className="step-num">{i+1}</span>
+                  <span className="step-text">{s}</span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* NLP section always visible at bottom of calc tab */}
+          <div className="nlp-section fade-in">
+            <div className="nlp-label"><span className="ai-dot"/>AI Natural Language</div>
+            <div className="nlp-input-row">
+              <input className="nlp-input" value={nlpQuery}
+                onChange={e=>setNlpQuery(e.target.value)}
+                onKeyDown={e=>e.key==='Enter'&&handleNLP()}
+                placeholder="What is 25 multiplied by 9?"/>
+              <button className="btn-primary" onClick={handleNLP}>Ask AI</button>
+            </div>
+            <div className="chip-row">
+              {exampleNL.slice(0,3).map(ex=>(
+                <span key={ex} className="chip" onClick={()=>{setNlpQuery(ex);}}>{ex}</span>
+              ))}
+            </div>
+            {nlpResult && (
+              <div className="nlp-result show fade-in">
+                <div className="parsed">Parsed → {nlpResult.parsed}</div>
+                {nlpResult.answer
+                  ? <div className="answer">= {nlpResult.answer}</div>
+                  : <div style={{color:'var(--danger)',fontSize:'.82rem'}}>{nlpResult.error}</div>
+                }
+                <div className="conf-bar"><div className="conf-fill" style={{width:`${(nlpResult.conf*100).toFixed(0)}%`}}/></div>
+                <div style={{fontSize:'.68rem',color:'var(--muted)',marginTop:'3px'}}>Confidence: {(nlpResult.conf*100).toFixed(0)}%</div>
+              </div>
+            )}
+          </div>
+        </>}
+
+        {/* ─ GRAPH TAB ─ */}
+        {activeTab==='graph' && <>
+          <div className="graph-section fade-in" style={{flex:'none',padding:'14px'}}>
+            <div className="nlp-label" style={{color:'var(--accent3)'}}>📈 Function Plotter</div>
+            <div className="graph-controls">
+              <input className="graph-input" value={graphExpr}
+                onChange={e=>setGraphExpr(e.target.value)}
+                onKeyDown={e=>e.key==='Enter'&&handlePlot()}
+                placeholder="f(x) = x**2  or  f(x,y) = sin(x)*cos(y)"/>
+              <span className="range-label">x:</span>
+              <input className="range-input" type="number" value={xMin} onChange={e=>setXMin(e.target.value)} placeholder="-10"/>
+              <span className="range-label">to</span>
+              <input className="range-input" type="number" value={xMax} onChange={e=>setXMax(e.target.value)} placeholder="10"/>
+              <button className="btn-primary" onClick={handlePlot}>Plot</button>
+            </div>
+            <div className="chip-row" style={{marginBottom:'10px'}}>
+              {graphExamples.map(ex=>(
+                <span key={ex} className="chip" onClick={()=>{setGraphExpr(ex);}}>{ex}</span>
+              ))}
+            </div>
+          </div>
+
+          <div style={{flex:1,background:'var(--surface2)',border:'1px solid var(--border)',borderRadius:'12px',overflow:'hidden',position:'relative',minHeight:'300px'}}>
+            {!graphReady && (
+              <div className="plot-placeholder">
+                <svg width="48" height="48" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24">
+                  <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+                </svg>
+                <p>Enter a function and click <strong>Plot</strong></p>
+                <p style={{fontSize:'.75rem',marginTop:'4px'}}>Supports 2D functions of x and 3D functions of x,y</p>
+              </div>
+            )}
+            <div ref={plotRef} id="graph-plot" style={{width:'100%',height:'100%',minHeight:'300px'}}/>
+          </div>
+        </>}
+
+        {/* ─ VOICE TAB ─ */}
+        {activeTab==='voice' && (
+          <div className="fade-in" style={{display:'flex',flexDirection:'column',gap:'16px',alignItems:'center',justifyContent:'center',flex:1}}>
+            <div style={{textAlign:'center',padding:'20px'}}>
+              <div style={{fontSize:'1.1rem',fontWeight:'700',marginBottom:'8px'}}>Voice Calculator</div>
+              <div style={{fontSize:'.85rem',color:'var(--muted)',maxWidth:'380px',lineHeight:'1.6'}}>
+                Click the microphone and say a math expression like<br/>
+                <em style={{color:'var(--accent2)'}}>"twenty five plus thirty"</em> or <em style={{color:'var(--accent2)'}}>"what is the square root of 144"</em>
+              </div>
+            </div>
+
+            <button
+              className={`btn-icon ${recording?'recording':''}`}
+              style={{width:'80px',height:'80px',borderRadius:'50%',background:recording?'rgba(255,77,109,.15)':'var(--surface2)',borderWidth:'2px',fontSize:'2rem'}}
+              onClick={toggleVoice}>
+              {recording
+                ? <div className="voice-wave">{[...Array(4)].map((_,i)=><div key={i} className="wave-bar" style={{'--d':`${.3+i*.15}s`,height:'4px'}}/>)}</div>
+                : '🎤'
+              }
+            </button>
+
+            {voiceText && (
+              <div className="voice-status fade-in" style={{maxWidth:'400px'}}>
+                {recording && <div className="spinner"/>}
+                <span>{voiceText}</span>
+              </div>
+            )}
+
+            {display.result && display.expr && (
+              <div className="steps-card fade-in" style={{maxWidth:'400px',width:'100%'}}>
+                <div className="steps-title">Voice Result</div>
+                <div className="step-item"><span className="step-num">1</span><span className="step-text">Heard: {display.expr}</span></div>
+                <div className="step-item"><span className="step-num">2</span><span className="step-text" style={{color:'var(--accent)',fontWeight:'700',fontSize:'1rem'}}>= {display.result}</span></div>
+              </div>
+            )}
+
+            <div style={{fontSize:'.78rem',color:'var(--muted)',textAlign:'center',maxWidth:'360px'}}>
+              <strong style={{color:'var(--muted)'}}>Try saying:</strong><br/>
+              "two hundred divided by four" · "sine of ninety" · "ten squared"
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* ── SIDEBAR: HISTORY ─────────────── */}
+      <aside className="sidebar">
+        <div className="sidebar-header">
+          <div className="sidebar-title">⏱ History</div>
+          <button className="clear-btn" onClick={()=>{setHistory([]);saveHistory([]);}}>Clear</button>
+        </div>
+        <div className="history-list">
+          {history.length===0 ? (
+            <div className="empty-history">
+              <svg width="40" height="40" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+              </svg>
+              <p>No calculations yet</p>
+              <p style={{fontSize:'.75rem',marginTop:'4px'}}>Your history will appear here</p>
+            </div>
+          ) : history.map(item => (
+            <div key={item.id} className="history-item"
+              onClick={()=>{setExpression(item.expression);setActiveTab('calculator');}}>
+              <div className="h-expr">{item.original||item.expression}</div>
+              <div className="h-result">{item.result==='[graph]'?'📈 graph':item.result}</div>
+              <div className="h-meta">
+                <span className={`h-type ${typeColor[item.type]||'standard'}`}>{item.type}</span>
+                <span className="h-time">{new Date(item.timestamp).toLocaleTimeString()}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
